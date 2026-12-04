@@ -432,10 +432,7 @@ load(&quot;example.RData&quot;)</code></pre>
 <p>Next is a model from Eq. 10, which includes the <em>“de-meaned”</em> time-varying variable as well as the <em>“group-meaned”</em> time-varying variable.</p>
 <pre class="r"><code># compute mean of &quot;x_tv&quot; for each subject (ID) and
 # then &quot;de-mean&quot; x_tv
-d &lt;- cbind(
-  d,
-  demean(d, select = c(&quot;x_tv&quot;, &quot;QoL&quot;), group = &quot;ID&quot;) # from package &quot;parameters&quot;
-)</code></pre>
+d &lt;- demean(d, select = c(&quot;x_tv&quot;, &quot;QoL&quot;), by = &quot;ID&quot;) # from package &quot;parameters&quot;</code></pre>
 <p>Now we have:</p>
 <ul>
 <li><code>x_tv_between</code> : time-varying variable with the mean of <code>x_tv</code> accross all time-points, for each patient (ID).</li>
@@ -1498,18 +1495,27 @@ Marginal R<sup>2</sup> / Conditional R<sup>2</sup>
 <div id="check-if-a-rewb--or-simple-re-model-suitable" class="section level2">
 <h2>Check if a REWB- or simple RE-model suitable</h2>
 <p>If the estimates of the within- and between-effect (<code>x_tv_within</code> and <code>x_tv_between</code>) are (almost) identical, or if the contextual effect (<code>x_tv_between</code>) in the <strong>Mundlak</strong>-model is zero and doesn’t give a significant improvement for the model, you can also use a simple RE-model.</p>
-<p>A simple way to check this is a likelihood-ratio test between the simple RE-model and the Mundlak-model:</p>
-<pre class="r"><code>anova(model_re, model_mundlak)
-#&gt; Data: d
+<p>The Mundlak model adds <code>x_tv_between</code> as a fixed effect, so fit both models by maximum likelihood for the likelihood-ratio test. Standardizing <code>QoL</code>, <code>time</code> and <code>age</code> helps the models converge in this example. Applying the same transformations to both models preserves the likelihood-ratio statistic.</p>
+<pre class="r"><code>comparison_data &lt;- transform(
+  d,
+  QoL = as.numeric(scale(QoL)),
+  time = as.numeric(scale(time)),
+  age = as.numeric(scale(age))
+)
+model_re_ml &lt;- update(model_re, data = comparison_data, REML = FALSE)
+model_mundlak_ml &lt;- update(model_mundlak, data = comparison_data, REML = FALSE)
+anova(model_re_ml, model_mundlak_ml)
+#&gt; Data: comparison_data
 #&gt; Models:
-#&gt; model_re: QoL ~ time + age + x_tv + z1_ti + z2_ti + (1 + time | ID), zi=~0, disp=~1
-#&gt; model_mundlak: QoL ~ time + age + x_tv + x_tv_between + z1_ti + z2_ti + (1 + , zi=~0, disp=~1
-#&gt; model_mundlak:     time | ID), zi=~0, disp=~1
-#&gt;               Df    AIC    BIC  logLik deviance  Chisq Chi Df Pr(&gt;Chisq)    
-#&gt; model_re      10 4668.5 4711.9 -2324.3   4648.5                             
-#&gt; model_mundlak 11 4654.7 4702.4 -2316.3   4632.7 15.835      1  6.912e-05 ***
+#&gt; model_re_ml: QoL ~ time + age + x_tv + z1_ti + z2_ti + (1 + time | ID), zi=~0, disp=~1
+#&gt; model_mundlak_ml: QoL ~ time + age + x_tv + x_tv_between + z1_ti + z2_ti + (1 + , zi=~0, disp=~1
+#&gt; model_mundlak_ml:     time | ID), zi=~0, disp=~1
+#&gt;                  Df    AIC    BIC  logLik deviance  Chisq Chi Df Pr(&gt;Chisq)
+#&gt; model_re_ml      10 1289.9 1333.3 -634.96   1269.9
+#&gt; model_mundlak_ml 11 1276.8 1324.5 -627.42   1254.8 15.081      1   0.000103 ***
 #&gt; ---
-#&gt; Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1</code></pre>
+#&gt; Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+</code></pre>
 <p>Here we see a significant improvement of the Mundlak-model over the simple RE-model, indicating that it makes sense to model within- and between-subjects effects, i.e. to apply a REWB-model.</p>
 </div>
 <div id="comparison-fe--and-rewb-model" class="section level2">
@@ -1938,10 +1944,7 @@ NA
 <p>In case of convergence problems or singular fits, note that changing the optimizer might help. In this context, some models ran fine in <a href="random-effects-within-between-effects-model.html"><strong>lme4</strong></a>, while other models that had problems being fitted in <em>lme4</em> ran without any problems in <em>glmmTMB</em>.</p>
 <pre class="r"><code># compute group-mean of &quot;x_tv&quot; for each subject (ID) and
 # then &quot;de-mean&quot; x_tv
-d &lt;- cbind(
-  d,
-  demean(d, select = c(&quot;x_tv&quot;, &quot;QoL&quot;), group = &quot;ID&quot;) # from package &quot;parameters&quot;
-)
+d &lt;- demean(d, select = c(&quot;x_tv&quot;, &quot;QoL&quot;), by = &quot;ID&quot;) # from package &quot;parameters&quot;
 
 # This model gives a convergence warning:
 # Model convergence problem; singular convergence (7)
