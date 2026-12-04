@@ -90,10 +90,7 @@ Next is a model from Eq. 10, which includes the _"de-meaned"_ time-varying varia
 ```{r}
 # compute mean of "x_tv" for each subject (ID) and
 # then "de-mean" x_tv
-d <- cbind(
-  d,
-  demean(d, select = c("x_tv", "QoL"), group = "ID") # from package "parameters"
-)
+d <- demean(d, select = c("x_tv", "QoL"), by = "ID") # from package "parameters"
 ```
 
 Now we have:
@@ -241,10 +238,18 @@ tab_model(
 
 If the estimates of the within- and between-effect (`x_tv_within` and `x_tv_between`) are (almost) identical, or if the contextual effect (`x_tv_between`) in the **Mundlak**-model is zero and doesn't give a significant improvement for the model, you can also use a simple RE-model.
 
-A simple way to check this is a likelihood-ratio test between the simple RE-model and the Mundlak-model:
+The Mundlak model adds `x_tv_between` as a fixed effect, so fit both models by maximum likelihood for the likelihood-ratio test. Standardizing `QoL`, `time` and `age` helps the models converge in this example. Applying the same transformations to both models preserves the likelihood-ratio statistic.
 
 ```{r}
-anova(model_re, model_mundlak)
+comparison_data <- transform(
+  d,
+  QoL = as.numeric(scale(QoL)),
+  time = as.numeric(scale(time)),
+  age = as.numeric(scale(age))
+)
+model_re_ml <- update(model_re, data = comparison_data, REML = FALSE)
+model_mundlak_ml <- update(model_mundlak, data = comparison_data, REML = FALSE)
+anova(model_re_ml, model_mundlak_ml)
 ```
 
 Here we see a significant improvement of the Mundlak-model over the simple RE-model, indicating that it makes sense to model within- and between-subjects effects, i.e. to apply a REWB-model.
@@ -339,10 +344,7 @@ In case of convergence problems or singular fits, note that changing the optimiz
 ```{r eval=FALSE}
 # compute group-mean of "x_tv" for each subject (ID) and
 # then "de-mean" x_tv
-d <- cbind(
-  d,
-  demean(d, select = c("x_tv", "QoL"), group = "ID") # from package "parameters"
-)
+d <- demean(d, select = c("x_tv", "QoL"), by = "ID") # from package "parameters"
 
 # This model gives a convergence warning:
 # Model convergence problem; singular convergence (7)
